@@ -294,7 +294,12 @@ select.st-new,select.st-confirmed,select.st-preparing,select.st-shipped,select.s
 .matrix-head b{font-size:13.5px}
 .dot{width:12px;height:12px;border-radius:50%;display:inline-block;vertical-align:-2px;margin-inline-end:6px;border:1px solid rgba(0,0,0,.15)}
 .imglist{display:flex;gap:10px;flex-wrap:wrap}
-.imglist .img-prev{width:92px;height:110px}
+.imglist .img-prev{width:92px;height:110px;position:relative;overflow:hidden}
+.imglist .img-prev img{display:block;width:100%;height:100%;object-fit:cover}
+/* زر حذف الصورة: ظاهر دائمًا في ركن الصورة (مش على الهوفر بس) */
+.imglist .img-prev [data-rmimg]{position:absolute;top:4px;left:4px;z-index:2;width:26px;height:26px;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.95);border:1px solid rgba(0,0,0,.14);box-shadow:0 1px 4px rgba(0,0,0,.22);color:#c0392b;padding:0;cursor:pointer}
+.imglist .img-prev [data-rmimg]:hover{background:#c0392b;border-color:#c0392b;color:#fff}
+.imglist .img-prev [data-rmimg] .ic{width:14px;height:14px}
 .low{color:var(--bad);font-weight:700}
 .okq{color:var(--ok);font-weight:700}
 .stock-in{display:flex;align-items:center;gap:6px}

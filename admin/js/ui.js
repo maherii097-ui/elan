@@ -39,7 +39,7 @@ function fieldHtml(f, v) {
     case 'image': inner = '<div class="img-field" data-img="' + f.k + '"><div class="img-prev">' + (val ? '<img src="' + esc(url(val)) + '" alt="">' : '<span>' + icon('image') + '<small>لا توجد صورة</small></span>') + '</div><div class="img-btns"><label class="btn ghost sm">' + icon('upload') + ' رفع صورة<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden></label><button type="button" class="btn ghost sm" data-clear' + (val ? '' : ' hidden') + '>إزالة</button></div><input type="hidden" name="' + f.k + '" value="' + esc(val) + '"></div>'; break;
     case 'imgs': {
       const list = Array.isArray(val) ? val : (val ? [val] : []);
-      inner = '<div class="imglist" data-imgs="' + f.k + '">' + list.map((p) => '<div class="img-prev" data-src="' + esc(p) + '"><img src="' + esc(url(p)) + '" alt=""><button type="button" class="icon-btn sm danger" data-rmimg aria-label="حذف">' + icon('x') + '</button></div>').join('') +
+      inner = '<div class="imglist" data-imgs="' + f.k + '">' + list.map((p) => '<div class="img-prev" data-src="' + esc(p) + '"><img src="' + esc(url(p)) + '" alt=""><button type="button" class="icon-btn sm danger" data-rmimg aria-label="حذف الصورة" title="حذف الصورة">' + icon('x') + '</button></div>').join('') +
         '<label class="img-prev add" style="cursor:pointer;font-size:24px;color:var(--mute)">+' + icon('upload') + '<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden></label></div><input type="hidden" name="' + f.k + '" value="' + esc(JSON.stringify(list)) + '">';
       break;
     }
@@ -67,7 +67,7 @@ function bindImgList(root) {
     const sync = () => { hid.value = JSON.stringify($$('[data-src]', box).map((d) => d.dataset.src)); };
     const addTile = (src) => {
       const d = document.createElement('div'); d.className = 'img-prev'; d.dataset.src = src;
-      d.innerHTML = '<img src="' + esc(url(src)) + '" alt=""><button type="button" class="icon-btn sm danger" data-rmimg aria-label="حذف">' + icon('x') + '</button>';
+      d.innerHTML = '<img src="' + esc(url(src)) + '" alt=""><button type="button" class="icon-btn sm danger" data-rmimg aria-label="حذف الصورة" title="حذف الصورة">' + icon('x') + '</button>';
       box.insertBefore(d, file.parentElement); sync();
     };
     file.onchange = async () => {
