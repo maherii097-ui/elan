@@ -7,7 +7,7 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 const nf = new Intl.NumberFormat('en-US');
 const CART_KEY = 'elan_shop_cart_v1';
 
-const state = { data: null, cart: [], filter: 'all', cur: 'EGP' };
+const state = { data: null, cart: [], filter: 'all', cur: 'EGP', customer: null };
 
 const money = (n) => nf.format(n || 0) + ' ' + state.cur;
 const products = () => (state.data ? state.data.products : []);
@@ -90,7 +90,7 @@ function paintCollections() {
   $('#cols').style.setProperty('--n', n);
   $('#cols').innerHTML = cs.map((c, i) => {
     const first = products().find((p) => p.cat === c.id && imgOf(p));
-    const fallback = ['assets/suit.svg', 'assets/shirt.svg', 'assets/shoes.svg', 'assets/acc.svg'][i % 4];
+    const fallback = 'assets/shirt.svg';
     const img = c.image || (first ? imgOf(first) : fallback);
     return '<a href="#products" class="col" data-filter="' + esc(c.id) + '"><img src="' + esc(img) + '" alt=""><span>' + esc(catLabel(c)) + '</span></a>';
   }).join('');
@@ -280,6 +280,7 @@ function openCheckout() {
     '</form>');
 
   const form = $('#coForm');
+  if (state.customer) { const cu = state.customer; for (const k of ['name', 'phone', 'city', 'address']) { const el = form.querySelector('[name=' + k + ']'); if (el && cu[k]) el.value = cu[k]; } }
   form.onsubmit = async (e) => {
     e.preventDefault();
     $$('.fld', form).forEach((d) => { d.classList.remove('bad'); const er = $('.er', d); if (er) er.textContent = ''; });
@@ -323,6 +324,76 @@ function openCheckout() {
   };
 }
 
+
+/* ---------------- customer account (email + code) ---------------- */
+const STATUS_EN = { new: 'Received', confirmed: 'Confirmed', preparing: 'Preparing', shipped: 'Shipped', delivered: 'Delivered', canceled: 'Canceled', returned: 'Returned' };
+function paintAcct() { $('#acctBtn').textContent = state.customer ? (state.customer.name || state.customer.email).split(' ')[0] : 'Sign in'; }
+async function loadMe() { try { const r = await api('/shop/me'); state.customer = r.customer; } catch (e) { state.customer = null; } paintAcct(); }
+function fieldErr(root, fields) {
+  for (const [k, msg] of Object.entries(fields || {})) { const el = root.querySelector('[name=' + k + ']'); if (el) { const d = el.closest('.fld'); d.classList.add('bad'); $('.er', d).textContent = msg; } }
+}
+function clearErr(root) { $$('.fld', root).forEach((d) => { d.classList.remove('bad'); $('.er', d).textContent = ''; }); }
+const JSONH = { 'Content-Type': 'application/json', 'X-Requested-With': 'mg' };
+function openAccount() { if (state.customer) return openProfile(); openEmailStep(); }
+function openEmailStep(email, name) {
+  openModal('<button class="modal-close" aria-label="Close">✕</button><form class="acc" id="acForm" novalidate>' +
+    '<h2>Sign in or create an account</h2><p class="hint">Enter your email. We will send you a 6-digit code. No password needed. New here? An account is created automatically.</p>' +
+    '<div class="fld"><label>Email</label><input name="email" type="email" inputmode="email" autocomplete="email" maxlength="80" required><span class="er"></span></div>' +
+    '<div class="fld"><label>Your name (new accounts)</label><input name="name" maxlength="60" autocomplete="name"><span class="er"></span></div>' +
+    '<button class="btn" type="submit" id="acGo">Send me a code</button></form>');
+  const f = $('#acForm'); f.email.value = email || ''; f.name.value = name || '';
+  f.onsubmit = async (e) => {
+    e.preventDefault(); clearErr(f);
+    const b = $('#acGo'); b.disabled = true; b.textContent = 'Sending...';
+    try { await api('/shop/code', { method: 'POST', headers: JSONH, body: JSON.stringify({ email: f.email.value }) }); openCodeStep(f.email.value.trim().toLowerCase(), f.name.value); }
+    catch (err) { b.disabled = false; b.textContent = 'Send me a code'; fieldErr(f, err.fields); toast(err.message, 'err'); }
+  };
+}
+function openCodeStep(email, name) {
+  openModal('<button class="modal-close" aria-label="Close">✕</button><form class="acc" id="acForm" novalidate>' +
+    '<h2>Check your email</h2><p class="hint">We sent a 6-digit code to <b>' + esc(email) + '</b>. It works for 10 minutes. Check spam if you do not see it.</p>' +
+    '<div class="fld"><label>Code</label><input name="code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required><span class="er"></span></div>' +
+    '<button class="btn" type="submit" id="acGo">Sign in</button>' +
+    '<button class="link" type="button" id="acBack">Use a different email or send a new code</button></form>');
+  const f = $('#acForm'); f.code.focus();
+  $('#acBack').onclick = () => openEmailStep(email, name);
+  f.onsubmit = async (e) => {
+    e.preventDefault(); clearErr(f);
+    const b = $('#acGo'); b.disabled = true; b.textContent = 'Checking...';
+    try {
+      const r = await api('/shop/verify', { method: 'POST', headers: JSONH, body: JSON.stringify({ email, code: f.code.value, name }) });
+      state.customer = r.customer; paintAcct(); toast(r.isNew ? 'Account created. Welcome!' : 'Signed in'); openProfile();
+    } catch (err) { b.disabled = false; b.textContent = 'Sign in'; fieldErr(f, err.fields); toast(err.message, 'err'); }
+  };
+}
+async function openProfile() {
+  const c = state.customer;
+  openModal('<button class="modal-close" aria-label="Close">✕</button><div class="acc"><h2>My account</h2><p class="hint">' + esc(c.email) + '</p>' +
+    '<form id="pfForm" novalidate style="display:grid;gap:14px">' +
+    '<div class="fld"><label>Full name</label><input name="name" maxlength="60" value="' + esc(c.name) + '"><span class="er"></span></div>' +
+    '<div class="two"><div class="fld"><label>Mobile</label><input name="phone" inputmode="tel" maxlength="20" value="' + esc(c.phone) + '"><span class="er"></span></div>' +
+    '<div class="fld"><label>City</label><input name="city" maxlength="60" value="' + esc(c.city) + '"><span class="er"></span></div></div>' +
+    '<div class="fld"><label>Address</label><textarea name="address" rows="2" maxlength="250">' + esc(c.address) + '</textarea><span class="er"></span></div>' +
+    '<button class="btn" type="submit" id="pfSave">Save details</button></form><hr>' +
+    '<h2 style="font-size:1.2rem">My orders</h2><div class="orders" id="myOrders"><p class="hint">Loading...</p></div><hr>' +
+    '<button class="link" id="acOut" type="button">Sign out</button></div>');
+  const f = $('#pfForm');
+  f.onsubmit = async (e) => {
+    e.preventDefault(); clearErr(f);
+    try { const r = await api('/shop/me', { method: 'PATCH', headers: JSONH, body: JSON.stringify(Object.fromEntries(new FormData(f).entries())) }); state.customer = r.customer; paintAcct(); toast('Saved'); }
+    catch (err) { fieldErr(f, err.fields); toast(err.message, 'err'); }
+  };
+  $('#acOut').onclick = async () => { try { await api('/shop/logout', { method: 'POST', headers: JSONH, body: '{}' }); } catch (e) {} state.customer = null; paintAcct(); closeModal(); toast('Signed out'); };
+  try {
+    const r = await api('/shop/orders'); const box = $('#myOrders'); if (!box) return;
+    box.innerHTML = r.rows.length ? r.rows.map((o) => '<div class="ord"><div class="top"><b>Order #' + esc(o.number) + '</b><span class="badge">' + esc(STATUS_EN[o.status] || o.status) + '</span></div>' +
+      '<small>' + esc(new Date(o.createdAt).toLocaleDateString('en-GB')) + '</small>' +
+      o.items.map((l) => '<div>' + esc(l.qty) + ' x ' + esc(l.name) + ' <small>(' + esc(l.sizeName) + ' / ' + esc(l.colorName) + ')</small></div>').join('') +
+      '<div><b>' + money(o.total) + '</b></div></div>').join('') : '<p class="hint">No orders yet. Orders you place while signed in show up here.</p>';
+  } catch (e) {}
+}
+$('#acctBtn').onclick = openAccount;
+
 /* ---------------- wiring ---------------- */
 $('#cartBtn').onclick = () => $('#drawer').classList.toggle('open');
 $('#closeCart').onclick = () => $('#drawer').classList.remove('open');
@@ -354,6 +425,7 @@ async function loadPublic() {
   paintCart();
 }
 
+loadMe();
 loadPublic().catch((e) => {
   console.error(e);
   $('#grid').innerHTML = '<p class="empty">Could not load the catalogue. Is the server running?</p>';

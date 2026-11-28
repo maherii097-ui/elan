@@ -1,18 +1,12 @@
 /* ===== الكتالوج الابتدائي: تصنيفات، مقاسات، ألوان، منتجات ===== */
 window.CATEGORIES = [
-  { id: "suits", name: "بدل", nameEn: "Suits" },
   { id: "shirts", name: "قمصان", nameEn: "Shirts" },
   { id: "tops", name: "تيشيرتات وبولو", nameEn: "Tops" },
   { id: "trousers", name: "بناطيل", nameEn: "Trousers" },
-  { id: "shoes", name: "أحذية", nameEn: "Shoes" },
-  { id: "accessories", name: "إكسسوارات", nameEn: "Accessories" },
 ];
 window.SIZES = [
   { id: "s", name: "S" }, { id: "m", name: "M" }, { id: "l", name: "L" },
   { id: "xl", name: "XL" }, { id: "xxl", name: "XXL" },
-  { id: "40", name: "40" }, { id: "41", name: "41" }, { id: "42", name: "42" },
-  { id: "43", name: "43" }, { id: "44", name: "44" }, { id: "45", name: "45" },
-  { id: "one", name: "مقاس واحد" },
 ];
 window.COLORS = [
   { id: "black", name: "أسود", hex: "#141414" },
@@ -25,14 +19,6 @@ window.COLORS = [
   { id: "grey", name: "رمادي", hex: "#8b8b8b" },
 ];
 window.PRODUCTS = [
-  { id: "1", cat: "suits", name: "بدلة كحلي صوف", price: 4850, salePrice: 4350, image: "img/suit-navy.jpg",
-    desc: "بدلة رسمية من الصوف الكحلي بقَصّة كلاسيكية مريحة، مناسبة للأفراح والمناسبات الرسمية.",
-    details: "صوف 80% وبوليستر 20% · بطانة داخلية كاملة · بنطلون مستقيم · تنظيف جاف فقط",
-    sizes: ["s", "m", "l", "xl", "xxl"], colors: ["navy"], featured: true },
-  { id: "2", cat: "suits", name: "بليزر كاميل", price: 2950, image: "img/blazer-camel.jpg",
-    desc: "بليزر كاميل من الصوف الخفيف، يصلح للسهرات والإطلالات الكاجوال الراقية.",
-    details: "صوف خفيف · جيبان أماميان · أزرار بنية · تنظيف جاف فقط",
-    sizes: ["s", "m", "l", "xl"], colors: ["camel"], featured: true },
   { id: "3", cat: "shirts", name: "قميص أوكسفورد أبيض", price: 850, image: "img/shirt-white.jpg",
     desc: "قميص أوكسفورد قطن أبيض بقصة عادية، أساسي في كل دولاب.",
     details: "قطن 100% · قصة عادية · ياقة كلاسيكية · غسيل في الماكينة",
@@ -49,24 +35,4 @@ window.PRODUCTS = [
     desc: "بنطلون شينو بيج بقصة مستقيمة، خفيف ومريح للنهار.",
     details: "قطن 98% وإيلاستين 2% · قصة مستقيمة · أربع جيوب",
     sizes: ["s", "m", "l", "xl", "xxl"], colors: ["beige", "black", "navy"] },
-  { id: "7", cat: "shoes", name: "سنيكرز جلد أبيض", price: 1950, image: "img/sneakers-white.jpg",
-    desc: "سنيكرز جلد طبيعي أبيض بتصميم بسيط، ينفع مع أي إطلالة.",
-    details: "جلد طبيعي · نعل مطاطي · بطانة جلد",
-    sizes: ["40", "41", "42", "43", "44", "45"], colors: ["white"], featured: true },
-  { id: "8", cat: "shoes", name: "لوفر جلد بني", price: 2250, image: "img/loafers-brown.jpg",
-    desc: "لوفر جلد بني كلاسيكي، مناسب للبدلة وللإطلالة الكاجوال.",
-    details: "جلد طبيعي مصنفر · نعل جلد · خياطة يدوية",
-    sizes: ["40", "41", "42", "43", "44"], colors: ["brown", "black"] },
-  { id: "9", cat: "accessories", name: "حزام جلد بني", price: 650, image: "img/belt-leather.jpg",
-    desc: "حزام من الجلد الطبيعي بإبزيم معدني مطفي.",
-    details: "جلد طبيعي كامل · عرض 3.5 سم · إبزيم معدني",
-    sizes: ["one"], colors: ["brown", "black"] },
-  { id: "10", cat: "accessories", name: "ساعة ستانلس كلاسيك", price: 3200, image: "img/watch.jpg",
-    desc: "ساعة بسيطة بمينا كريمي وسوار ستانلس، تفصيلة هادية وأنيقة.",
-    details: "ستانلس ستيل · مقاومة للماء 3 ATM · حركة كوارتز · ضمان سنة",
-    sizes: ["one"], colors: ["grey", "brown"] },
-  { id: "11", cat: "accessories", name: "شنطة جلد تان", price: 2750, image: "img/bag-leather.jpg",
-    desc: "شنطة جلد تان بحجم يناسب اللابتوب والأوراق.",
-    details: "جلد طبيعي · بطانة قماش · حزام كتف قابل للفصل",
-    sizes: ["one"], colors: ["camel", "black"] },
 ];

@@ -242,11 +242,102 @@ const R = (m, p, perm, h) => routes.push({ m, perm, h, re: new RegExp('^' + p.re
 R('GET', '/api/public', false, () => [200, publicData()]);
 R('GET', '/api/health', false, () => [200, { ok: true }]);
 
+/* ---------- حسابات عملاء المتجر (إيميل + كلمة مرور) ---------- */
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const normEmail = (x) => String(x == null ? '' : x).trim().toLowerCase();
+function customerOf(req) {
+  const tok = cookieOf(req, 'cu_sid'); if (!tok) return null;
+  const s = db.sessions[sha(tok)]; if (!s || !s.cid || s.exp < Date.now()) return null;
+  return (db.customers || []).find((c) => c.id === s.cid) || null;
+}
+const publicCustomer = (c) => ({ id: c.id, email: c.email, name: c.name, phone: c.phone || '', city: c.city || '', address: c.address || '' });
+function startCustomerSession(req, c) {
+  const tok = crypto.randomBytes(32).toString('hex'), ttl = 30 * 864e5;
+  db.sessions[sha(tok)] = { cid: c.id, exp: Date.now() + ttl };
+  c.lastLogin = now();
+  const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+  return 'cu_sid=' + tok + '; HttpOnly; SameSite=Strict; Path=/' + secure + '; Max-Age=' + ttl / 1000;
+}
+R('GET', '/api/shop/me', false, (ctx) => { const c = customerOf(ctx.req); return [200, { customer: c ? publicCustomer(c) : null }]; });
+/* دخول بالإيميل وكود تأكيد (بدون كلمة مرور) */
+const codes = new Map(); // email -> { h, exp, tries, last }
+setInterval(() => { const t = Date.now(); for (const [k, v] of codes) if (v.exp < t) codes.delete(k); }, 300e3).unref();
+async function sendMail(to, subject, text) {
+  const from = process.env.MAIL_FROM || '';
+  const name = process.env.MAIL_FROM_NAME || 'ELAN';
+  if (process.env.BREVO_API_KEY && from) {
+    const r = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': process.env.BREVO_API_KEY, 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ sender: { name, email: from }, to: [{ email: to }], subject, textContent: text }) });
+    if (!r.ok) throw new Error('brevo ' + r.status + ' ' + (await r.text()).slice(0, 200));
+    return;
+  }
+  if (process.env.RESEND_API_KEY && from) {
+    const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'content-type': 'application/json' }, body: JSON.stringify({ from: name + ' <' + from + '>', to: [to], subject, text }) });
+    if (!r.ok) throw new Error('resend ' + r.status + ' ' + (await r.text()).slice(0, 200));
+    return;
+  }
+  if (process.env.MAIL_DEV === '1') { console.log('[MAIL_DEV] to=' + to + ' | ' + text.replace(/\n/g, ' ')); return; }
+  throw new HttpError(503, 'Email sign-in is not available yet. Please try again later.');
+}
+R('POST', '/api/shop/code', false, async (ctx) => {
+  const email = normEmail(ctx.body.email);
+  if (!EMAIL_RE.test(email) || email.length > 80) throw bad('Please enter a valid email', { email: 'Invalid email' });
+  limit('ccode:' + ctx.ip, 12, 3600e3); limit('ccodeu:' + email, 5, 3600e3);
+  const prev = codes.get(email);
+  if (prev && Date.now() - prev.last < 45e3) throw new HttpError(429, 'Please wait a moment before asking for another code');
+  const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+  await sendMail(email, 'Your ELAN sign-in code: ' + code, 'Your ELAN sign-in code is ' + code + '\n\nIt expires in 10 minutes. If you did not ask for it, you can ignore this email.');
+  codes.set(email, { h: sha(email + ':' + code), exp: Date.now() + 10 * 60e3, tries: 0, last: Date.now() });
+  return [200, { ok: true }];
+});
+R('POST', '/api/shop/verify', false, async (ctx) => {
+  const email = normEmail(ctx.body.email), code = String(ctx.body.code || '').replace(/\D/g, '');
+  limit('cver:' + ctx.ip, 30, 3600e3);
+  const e = codes.get(email);
+  if (!e || e.exp < Date.now()) throw bad('The code expired. Please ask for a new one.', { code: 'Expired' });
+  if (++e.tries > 5) { codes.delete(email); throw bad('Too many attempts. Please ask for a new code.', { code: 'Too many attempts' }); }
+  if (code.length !== 6 || sha(email + ':' + code) !== e.h) throw bad('That code is not right', { code: 'Wrong code' });
+  codes.delete(email);
+  db.customers = db.customers || [];
+  let c = db.customers.find((x) => x.email === email), isNew = false;
+  if (!c) {
+    isNew = true;
+    const nm = String(ctx.body.name || '').trim().slice(0, 60) || email.split('@')[0];
+    c = { id: nid('customers'), email, name: clean(nm), phone: '', city: '', address: '', createdAt: now() };
+    db.customers.push(c);
+    notify('customer_new', 'عميل جديد: ' + c.name, c.email, c.id);
+    log(null, 'حساب عميل جديد', c.email);
+  }
+  const cookie = startCustomerSession(ctx.req, c);
+  await persist();
+  return [200, { customer: publicCustomer(c), isNew }, { 'Set-Cookie': cookie }];
+});
+R('POST', '/api/shop/logout', false, async (ctx) => {
+  const tok = cookieOf(ctx.req, 'cu_sid');
+  if (tok) { delete db.sessions[sha(tok)]; await persist(); }
+  return [200, { ok: true }, { 'Set-Cookie': 'cu_sid=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0' }];
+});
+R('PATCH', '/api/shop/me', false, async (ctx) => {
+  const c = customerOf(ctx.req); if (!c) throw new HttpError(401, 'Please sign in');
+  const v = validate({ name: { t: 's', req: 1, max: 60 }, phone: { t: 's', max: 20 }, city: { t: 's', max: 60 }, address: { t: 's', max: 250 } }, ctx.body);
+  if (v.phone && !PHONE.test(v.phone)) throw bad('Invalid mobile number', { phone: 'Invalid number' });
+  Object.assign(c, v); await persist();
+  return [200, { customer: publicCustomer(c) }];
+});
+R('GET', '/api/shop/orders', false, (ctx) => {
+  const c = customerOf(ctx.req); if (!c) throw new HttpError(401, 'Please sign in');
+  const rows = db.orders.filter((o) => o.customerId === c.id).map((o) => ({
+    number: o.number, createdAt: o.createdAt, status: o.status, total: o.total, shipping: o.shipping,
+    items: o.items.map((l) => ({ name: l.name, sizeName: l.sizeName, colorName: l.colorName, qty: l.qty, price: l.price })),
+  }));
+  return [200, { rows }];
+});
+
 /* طلب جديد من الموقع */
 R('POST', '/api/orders', false, async (ctx) => {
   limit('ord:' + ctx.ip, 10, 10 * 60e3);
   if (!db.settings.acceptOrders) throw new HttpError(403, 'استقبال الطلبات متوقف حاليًا');
   const b = ctx.body;
+  const cu = customerOf(ctx.req);
   const v = validate({
     name: { t: 's', req: 1, max: 60 }, phone: { t: 's', req: 1, max: 20, re: PHONE, msg: 'رقم الموبايل غير صالح' },
     address: { t: 's', req: 1, max: 250 }, city: { t: 's', req: 1, max: 60 }, note: { t: 's', max: 300 },
@@ -270,11 +361,13 @@ R('POST', '/api/orders', false, async (ctx) => {
   const shipping = s.freeShippingFrom && subtotal >= s.freeShippingFrom ? 0 : (s.shippingFee || 0);
   const o = {
     id: nid('orders'), number: db.seq.orders, name: v.name, phone: v.phone, address: v.address, city: v.city, note: v.note,
+    customerId: cu ? cu.id : '', email: cu ? cu.email : '',
     items: lines, subtotal, shipping, total: subtotal + shipping, payment: 'cod',
     status: 'new', createdAt: now(), history: [{ status: 'new', at: now(), by: 'العميل' }],
   };
   for (const l of lines) { const p = db.products.find((x) => x.id === l.pid); variantOf(p, l.size, l.color).stock -= l.qty; }
   db.orders.unshift(o);
+  if (cu) { cu.phone = cu.phone || o.phone; cu.city = cu.city || o.city; cu.address = cu.address || o.address; }
   notify('order_new', 'طلب جديد #' + o.number, o.name + ' - ' + lines.reduce((n, l) => n + l.qty, 0) + ' قطعة - ' + o.total + ' ' + s.currency, o.id);
   log(null, 'طلب جديد', '#' + o.number);
   sse(adminClients, 'data', { col: 'orders' }, (c) => can(c.user, 'orders') || can(c.user, 'dashboard') || can(c.user, 'reports'));
@@ -561,12 +654,21 @@ R('GET', '/api/customers', anyOf('customers', 'orders', 'reports'), () => {
   const map = new Map();
   for (const o of db.orders) {
     const k = String(o.phone).replace(/\D/g, '').slice(-10) || o.id;
-    const c = map.get(k) || { phone: o.phone, name: o.name, city: o.city, address: o.address, orders: 0, spent: 0, canceled: 0, first: o.createdAt, last: o.createdAt };
+    const c = map.get(k) || { phone: o.phone, email: o.email || '', name: o.name, city: o.city, address: o.address, orders: 0, spent: 0, canceled: 0, first: o.createdAt, last: o.createdAt };
     c.orders++;
     if (o.status === 'canceled' || o.status === 'returned') c.canceled++; else c.spent += o.total;
     if (o.createdAt > c.last) { c.last = o.createdAt; c.name = o.name; c.city = o.city; c.address = o.address; }
     if (o.createdAt < c.first) c.first = o.createdAt;
+    if (o.email) c.email = o.email;
     map.set(k, c);
+  }
+  for (const a of db.customers || []) {
+    const k = String(a.phone || '').replace(/\D/g, '').slice(-10);
+    const hit = k && map.get(k);
+    if (hit) { hit.email = a.email; hit.account = true; continue; }
+    const byEmail = [...map.values()].find((x) => x.email === a.email);
+    if (byEmail) { byEmail.account = true; continue; }
+    map.set('acct:' + a.id, { phone: a.phone || '', email: a.email, name: a.name, city: a.city || '', address: a.address || '', orders: 0, spent: 0, canceled: 0, first: a.createdAt, last: a.createdAt, account: true });
   }
   return [200, { rows: [...map.values()].sort((a, b) => b.spent - a.spent) }];
 });
@@ -773,10 +875,31 @@ async function handler(req, res) {
   }
 }
 
+/* ترحيلات لمرة واحدة على قاعدة بيانات موجودة (بدون حذف: الإخفاء فقط) */
+function migrate(d) {
+  let changed = false;
+  if (!d.customers) { d.customers = []; changed = true; }
+  if (!d.seq.customers) { d.seq.customers = 0; changed = true; }
+  d.migrations = d.migrations || {};
+  if (!d.migrations.menswear) {
+    d.migrations.menswear = now(); changed = true;
+    const off = new Set(['suits', 'shoes', 'accessories']);
+    for (const c of d.categories) if (off.has(c.id)) c.active = false;
+    for (const p of d.products) if (off.has(p.cat)) p.active = false;
+    const c = d.content, was = { heroImage: 'img/hero.jpg', aboutImage: 'img/about.jpg', lookbookImage: 'img/lookbook.jpg' };
+    for (const [k, v] of Object.entries(was)) if (c[k] === v) c[k] = k === 'heroImage' ? 'img/hero-clothing.jpg' : '';
+    if (c.heroKicker === 'Winter Collection 2026') c.heroKicker = 'Winter & Summer 2026';
+    if (/tailored, everyday menswear/.test(c.aboutText || '')) c.aboutText = 'ELAN is men\'s clothing for winter and summer. Clean cuts, honest fabrics, and pieces made to be worn every day.';
+    if (/suits/.test(c.metaDescription || '')) c.metaDescription = 'ELAN: men\'s winter and summer clothing. Shirts, tops and trousers in honest fabrics.';
+  }
+  return changed;
+}
+
 (async () => {
   await store.init();
   db = await store.load();
   if (!db) { db = buildSeed(); await persist(); await store.flush(); console.log('تم إنشاء قاعدة البيانات من بيانات المتجر'); }
+  if (migrate(db)) { await persist(); await store.flush(); }
   const srv = http.createServer(handler);
   srv.listen(PORT, () => console.log('ELAN يعمل على http://localhost:' + PORT + '  (التخزين: ' + store.kind() + ')  لوحة التحكم: /admin/'));
   const stop = async () => { await store.flush(); process.exit(0); };

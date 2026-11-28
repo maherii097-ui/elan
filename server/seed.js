@@ -31,7 +31,7 @@ function buildSeed() {
   const doc = {
     version: 1,
     seq: {},
-    users: [], sessions: {}, notifications: [], activity: [], orders: [],
+    users: [], customers: [], migrations: { menswear: new Date().toISOString() }, sessions: {}, notifications: [], activity: [], orders: [],
     settings: {
       name: S.name || 'إيلان', nameEn: S.nameEn || 'ELAN', phone: S.phone || '', whatsapp: S.whatsapp || '',
       email: S.email || '', address: S.address || '', city: S.city || '', hours: S.hours || '',
@@ -41,19 +41,19 @@ function buildSeed() {
       announcement: S.announcement || 'Free delivery across Egypt on orders over 2,500 EGP', lowStock: 3, acceptOrders: true,
     },
     content: {
-      logo: '', heroImage: 'img/hero.jpg', heroKicker: 'Winter Collection 2026',
+      logo: '', heroImage: 'img/hero-clothing.jpg', heroKicker: 'Winter & Summer 2026',
       heroTitle: 'Dress with quiet confidence.', heroSub: 'Selected pieces for the man who reads the details.',
       collectionsTitle: 'Shop by collection', bestTitle: 'Best sellers',
-      aboutTitle: 'About ELAN', aboutText: 'ELAN makes tailored, everyday menswear with clean lines and honest fabrics. Every piece is chosen to live with you for years, not a season.',
-      aboutImage: 'img/about.jpg', lookbookTitle: 'Lookbook', lookbookImage: 'img/lookbook.jpg',
+      aboutTitle: 'About ELAN', aboutText: 'ELAN is men\'s clothing for winter and summer. Clean cuts, honest fabrics, and pieces made to be worn every day.',
+      aboutImage: '', lookbookTitle: 'Lookbook', lookbookImage: '',
       promiseTitle: '14-day exchange', promiseText: 'If the size is not right, exchange it within 14 days of delivery.',
-      footerNote: '', metaDescription: 'ELAN: classic menswear, suits, shirts, shoes and accessories in honest fabrics.',
+      footerNote: '', metaDescription: 'ELAN: men\'s winter and summer clothing. Shirts, tops and trousers in honest fabrics.',
     },
     categories: (w.CATEGORIES || []).map((c, i) => ({ id: c.id, name: c.name, nameEn: c.nameEn || '', image: '', active: true, sort: i + 1 })),
     sizes, colors, products,
     offers: [],
   };
-  doc.seq = { products: 100, categories: 100, sizes: 100, colors: 100, orders: 1000, users: 0, notifications: 0, activity: 0, media: 0 };
+  doc.seq = { products: 100, categories: 100, sizes: 100, colors: 100, orders: 1000, users: 0, customers: 0, notifications: 0, activity: 0, media: 0 };
   return doc;
 }
 module.exports = { buildSeed };
