@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#151311">
+<title>لوحة تحكم إيلان</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="icon" type="image/svg+xml" href="../img/favicon.svg">
+<link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+<div id="boot" class="boot"><p>جاري التحميل...</p></div>
+<div id="login" class="login" hidden></div>
+<div id="app" class="app" hidden>
+  <aside id="side" class="side"></aside>
+  <div class="main">
+    <header class="top">
+      <button id="menuBtn" class="icon-btn menu-btn" aria-label="القائمة"></button>
+      <h1 id="pageTitle"></h1>
+      <div class="top-actions">
+        <a class="btn ghost sm" href="../" target="_blank" rel="noopener" id="viewSite"></a>
+        <button id="bellBtn" class="icon-btn bell" aria-label="الإشعارات"><span id="bellCount" class="badge" hidden>0</span></button>
+        <div class="me" id="meBox"></div>
+      </div>
+    </header>
+    <main id="view" class="view"></main>
+  </div>
+  <div id="bellPanel" class="bell-panel" hidden></div>
+  <div id="scrim" class="scrim"></div>
+</div>
+<div id="modals"></div>
+<div id="toasts" class="toasts"></div>
+<script src="js/core.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/pages/dashboard.js"></script>
+<script src="js/pages/orders.js"></script>
+<script src="js/pages/products.js"></script>
+<script src="js/pages/stock.js"></script>
+<script src="js/pages/categories.js"></script>
+<script src="js/pages/catalog.js"></script>
+<script src="js/pages/customers.js"></script>
+<script src="js/pages/content.js"></script>
+<script src="js/pages/store.js"></script>
+<script src="js/pages/reports.js"></script>
+<script src="js/pages/users.js"></script>
+<script src="js/pages/activity.js"></script>
+<script src="js/pages/notifications.js"></script>
+<script src="js/pages/settings.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

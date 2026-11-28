@@ -1,0 +1,9 @@
+{
+  "name": "elan-store",
+  "version": "1.0.0",
+  "description": "ELAN menswear store + admin dashboard",
+  "main": "server/server.js",
+  "scripts": { "start": "node server/server.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "pg": "^8.13.0" }
+}
